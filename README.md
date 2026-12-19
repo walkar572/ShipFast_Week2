@@ -1,5 +1,26 @@
 # Week 2 — Python for Data Engineering · ShipFast Logistics
 
+**GitHub:** _link to the public repository goes here_
+
+## My solution
+
+| Task | Where | Notes |
+|---|---|---|
+| T1–T3 | `shipfast/parsing.py` | regex-based parsers; never guess, raise `ValueError` |
+| T4 | `shipfast/cleaning.py` | latest version per id, checks in the order of TASKS.md |
+| T5–T6 | `shipfast/events.py` | first `event_id` wins, file-name order; earliest valid `delivered` event |
+| T7 | `shipfast/api.py` | retries on 429/5xx/timeouts, `Retry-After`, 7-day 404 fallback, per-day cache |
+| T8 | `shipfast/report.py` | every carrier from carriers.json, cancelled excluded |
+| T9 | `shipfast/load.py` | `INSERT … ON CONFLICT … DO UPDATE … WHERE updated_at is newer` |
+| T10 | `shipfast/main.py` | writes the 5 output files; public data gives exactly the reference `summary.json` |
+
+Tests: `pytest -q` (public examples + `tests/test_shipfast.py`).
+
+On Windows use `--api-url http://127.0.0.1:8000`: `localhost` first tries IPv6 and every request
+waits about 2 seconds.
+
+---
+
 **Deadline: Sunday 20 December 2026, 23:59 (Tashkent time).** Submit on Datacademy.uz.
 
 ## The story
