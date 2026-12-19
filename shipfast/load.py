@@ -1,7 +1,11 @@
 """T9: idempotent load into PostgreSQL."""
 from __future__ import annotations
 
-import psycopg  # noqa: F401
+import datetime as dt
+from decimal import Decimal
+
+import pandas as pd
+import psycopg
 
 DDL = """
 CREATE SCHEMA IF NOT EXISTS shipfast;
@@ -21,7 +25,42 @@ CREATE TABLE IF NOT EXISTS shipfast.shipments (
 );
 """
 
+COLUMNS = ["shipment_id", "customer_phone", "carrier_code", "origin_city", "dest_city", "created_at",
+           "promised_date", "weight_kg", "cost", "currency", "status", "updated_at"]
+
+# Insert new ids; update an existing id only when the incoming version is newer.
+UPSERT = f"""
+INSERT INTO shipfast.shipments ({", ".join(COLUMNS)})
+VALUES ({", ".join(["%s"] * len(COLUMNS))})
+ON CONFLICT (shipment_id) DO UPDATE SET
+    {", ".join(f"{c} = EXCLUDED.{c}" for c in COLUMNS[1:])}
+WHERE shipfast.shipments.updated_at < EXCLUDED.updated_at
+"""
+
+
+def _db_value(column: str, value):
+    """pandas / numpy values -> plain Python values psycopg understands."""
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return None
+    if isinstance(value, pd.Timestamp):
+        value = value.to_pydatetime()
+    if column == "promised_date" and isinstance(value, dt.datetime):
+        value = value.date()
+    if column == "weight_kg":
+        return Decimal(str(round(float(value), 3)))
+    if column == "cost" and not isinstance(value, Decimal):
+        return Decimal(str(value))
+    if hasattr(value, "item"):                 # numpy scalar
+        value = value.item()
+    return value
+
 
 def load_shipments(clean, dsn: str) -> None:
     """T9. Create the table if needed and upsert `clean` (re-running must not duplicate; older data never wins)."""
-    raise NotImplementedError
+    rows = [tuple(_db_value(c, rec.get(c)) for c in COLUMNS) for rec in clean.to_dict("records")]
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(DDL)
+            if rows:
+                cur.executemany(UPSERT, rows)
+        conn.commit()
