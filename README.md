@@ -1,6 +1,6 @@
 # Week 2 — Python for Data Engineering · ShipFast Logistics
 
-**GitHub:** _link to the public repository goes here_
+**GitHub:** (https://github.com/walkar572/ShipFast_Week2.git)
 
 ## My solution
 
